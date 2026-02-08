@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пазителите на Корените</title>
+    <style>
+        :root {
+            --gold: #ffd700;
+            --gold-dim: #c5a000;
+            --dark-bg: #0b0f19;
+            --panel-bg: rgba(20, 25, 40, 0.95);
+            --danger: #ff4757;
+            --success: #2ed573;
+            --text-glow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+        body {
+            font-family: 'Cinzel', 'Trajan Pro', serif;
+            background-color: var(--dark-bg);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+
+        /* --- Анимиран фон --- */
+        .background-fx {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a253a 0%, #000000 100%);
+            z-index: -2;
+        }
+
+        .dust {
+            position: absolute;
+            width: 4px; height: 4px;
+            background: rgba(255, 215, 0, 0.3);
+            border-radius: 50%;
+            animation: floatDust 10s infinite linear;
+        }
+
+        @keyframes floatDust {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        /* --- Основен панел --- */
+        .game-wrapper {
+            width: 100%;
+            max-width: 800px;
+            background: var(--panel-bg);
+            border: 2px solid var(--gold-dim);
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            padding: 15px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* --- Горна лента --- */
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,215,0,0.3);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .lives-container { font-size: 1.2rem; }
+        .score-box { text-align: right; font-size: 0.9rem; }
+        .score-value { font-size: 1.4rem; color: var(--gold); font-weight: bold; }
+        .level-info { font-size: 0.8rem; color: #aaa; text-align: center; flex-grow: 1; }
+
+        /* --- Дъска с уравнение --- */
+        .equation-display {
+            background: linear-gradient(to bottom, #2c3e50, #000);
+            padding: 20px 5px;
+            border-radius: 10px;
+            border: 2px double var(--gold);
+            text-align: center;
+            font-size: 1.6rem;
+            font-family: 'Courier New', monospace;
+            color: var(--gold);
+            text-shadow: var(--text-glow);
+            margin-bottom: 15px;
+            position: relative;
+            overflow: hidden;
+            min-height: 80px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .timer-bar {
+            position: absolute; bottom: 0; left: 0; height: 4px;
+            background: var(--gold); width: 100%; transition: width 0.1s linear;
+        }
+
+        /* --- Артефакти --- */
+        .artifacts-panel {
+            display: flex; justify-content: center; gap: 10px; margin-bottom: 15px;
+        }
+
+        .artifact-btn {
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--gold-dim);
+            color: var(--gold);
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex; align-items: center; gap: 5px; font-size: 0.9rem;
+        }
+        .artifact-btn:disabled { opacity: 0.4; }
+
+        /* --- Игрално поле (Ковчежета) --- */
+        .chests-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .chest-card {
+            background: linear-gradient(145deg, #3d2a18, #2a1b0e);
+            border: 3px solid #5a3a1e;
+            border-radius: 10px;
+            height: 85px;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; position: relative;
+            transition: transform 0.1s;
+        }
+
+        .chest-card:active { transform: scale(0.95); }
+
+        .chest-card.selected {
+            border-color: var(--gold);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+            background: linear-gradient(145deg, #6e4f2b, #4a341c);
+        }
+        
+        .chest-card.selected::after {
+            content: "✓"; position: absolute; top: 2px; right: 5px;
+            color: var(--gold); font-weight: bold;
+        }
+
+        .chest-card.open-correct { border-color: var(--success); background: #1b4d3e; }
+        .chest-card.open-wrong { border-color: var(--danger); background: #5c1818; animation: shake 0.5s; }
+        
+        .chest-content { font-size: 1.8rem; font-weight: bold; z-index: 2; pointer-events: none; }
+
+        /* --- Бутони за действие --- */
+        .action-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-main {
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none; border-radius: 8px;
+            cursor: pointer; text-transform: uppercase;
+            color: white; width: 100%;
+        }
+
+        .btn-check { background: linear-gradient(to right, #27ae60, #2ecc71); }
+        .btn-void { background: linear-gradient(to right, #c0392b, #e74c3c); }
+        .btn-check:disabled { background: #555; opacity: 0.7; }
+
+        /* --- Модални прозорци --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.5s;
+            padding: 20px;
+        }
+
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+
+        .story-scroll {
+            background: #f4e4bc; color: #2c1a0b;
+            padding: 25px;
+            width: 100%; max-width: 500px;
+            border-radius: 5px;
+            text-align: center;
+            border-top: 10px solid #d4b483; border-bottom: 10px solid #d4b483;
+            max-height: 85vh; overflow-y: auto;
+        }
+
+        .story-title { font-size: 1.6rem; color: #8b0000; margin-bottom: 15px; border-bottom: 2px solid #8b0000; display: inline-block; }
+        .story-text { font-size: 1.1rem; line-height: 1.6; margin-bottom: 25px; font-family: 'Georgia', serif; }
+        .btn-story { background: #8b0000; color: #f4e4bc; border: none; padding: 15px 30px; font-size: 1.2rem; border-radius: 5px; width: 100%; cursor: pointer; font-weight: bold; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .damage-flash { animation: flashRed 0.5s; }
+        @keyframes flashRed { 50% { box-shadow: 0 0 50px rgba(255,0,0,0.5) inset; } }
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* --- PC Optimizations --- */
+        @media (min-width: 600px) {
+            .game-wrapper { padding: 30px; }
+            .action-area { flex-direction: row; }
+            .equation-display { font-size: 2.5rem; }
+            .chest-card { height: 120px; }
+            .chest-content { font-size: 2.5rem; }
+            .btn-main { width: auto; flex-grow: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="background-fx" id="bg-particles"></div>
+
+    <div class="game-wrapper" id="game-panel">
+        <div class="header-bar">
+            <div class="lives-container" id="lives-display">🔥🔥🔥</div>
+            <div class="level-info">ЗАЛА: <span id="level-name" style="color: var(--gold);">Преддверието</span></div>
+            <div class="score-box">
+                <div>ЗЛАТО</div>
+                <div class="score-value" id="score">0</div>
+            </div>
+        </div>
+
+        <div class="equation-display">
+            <span id="equation-text">...</span>
+            <div class="timer-bar" id="timer-bar"></div>
+        </div>
+
+        <div class="artifacts-panel">
+            <button class="artifact-btn" id="art-hint" onclick="useArtifact('hint')">👁️ Жокер (<span id="count-hint">2</span>)</button>
+            <button class="artifact-btn" id="art-time" onclick="useArtifact('time')">⏳ Време (<span id="count-time">2</span>)</button>
+        </div>
+
+        <div class="chests-grid" id="chests-grid"></div>
+
+        <div class="action-area">
+            <button class="btn-main btn-check" id="btn-confirm" onclick="checkAnswer()">🔓 ОТКЛЮЧИ</button>
+            <button class="btn-main btn-void" onclick="declareNoRoots()">∅ НЯМА КОРЕНИ</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay active" id="story-modal">
+        <div class="story-scroll">
+            <h2 class="story-title" id="story-heading">Начало</h2>
+            <div class="story-text" id="story-content">...</div>
+            <button class="btn-story" onclick="closeStory()">НАПРЕД</button>
+        </div>
+    </div>
+
+    <script>
+        const GameState = {
+            score: 0, lives: 3, level: 1, round: 0,
+            artifacts: { hint: 2, time: 2 },
+            currentEquation: null, selectedValues: [],
+            timer: null, maxTime: 30, timeLeft: 30, active: false
+        };
+
+        const Levels = {
+            1: { name: "Преддверието", color: "#ffd700" },
+            2: { name: "Залата на Сенките", color: "#aaddff" },
+            3: { name: "Светилището", color: "#ff5555" }
+        };
+
+        window.onload = function() {
+            createParticles();
+            resetGame();
+        };
+
+        function createParticles() {
+            const container = document.getElementById('bg-particles');
+            for(let i=0; i<20; i++) {
+                let div = document.createElement('div');
+                div.className = 'dust';
+                div.style.left = Math.random() * 100 + '%';
+                div.style.animationDuration = (5 + Math.random() * 10) + 's';
+                div.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(div);
+            }
+        }
+
+        function closeStory() {
+            document.getElementById('story-modal').classList.remove('active');
+            if (GameState.lives <= 0) {
+                resetGame();
+            } else {
+                startRound();
+            }
+        }
+
+        function resetGame() {
+            GameState.score = 0; GameState.lives = 3; GameState.level = 1;
+            GameState.round = 0; GameState.artifacts = { hint: 2, time: 2 };
+            updateUI();
+            
+            // ИСТОРИЯ ЗА НИВО 1
+            document.getElementById('story-heading').innerText = "Ниво 1: Преддверието";
+            document.getElementById('story-content').innerHTML = 
+                "Добре дошъл, Търсачо, в Храма на Ал-Хорезми!<br><br>" +
+                "Тук числата са древни и могъщи. Твоята задача е да откриеш <strong>корените</strong> на квадратните уравнения, за да отвориш магическите ковчежета.<br><br>" +
+                "В началото е лесно - уравненията са подредени и ясни. Но внимавай, факлите ти са ограничени!";
+            document.getElementById('story-modal').classList.add('active');
+        }
+
+        function triggerLevelUp(lvl) {
+            GameState.level = lvl; 
+            GameState.active = false; 
+            stopTimer();
+
+            // ИСТОРИИ ЗА НИВО 2 И 3
+            if (lvl === 2) {
+                document.getElementById('story-heading').innerText = "Ниво 2: Залата на Сенките";
+                document.getElementById('story-content').innerHTML = 
+                    "Вятърът в храма се засилва...<br><br>" +
+                    "Вече не всичко е подредено. Древните духове са <strong>разбъркали едночлените</strong> на уравненията!<br><br>" +
+                    "Трябва да внимаваш кой коефициент е пред <em>x²</em>, кой пред <em>x</em> и кое е свободното число. Не се поддавай на хаоса!";
+            } else if (lvl === 3) {
+                document.getElementById('story-heading').innerText = "Ниво 3: Светилището";
+                document.getElementById('story-content').innerHTML = 
+                    "Достигна до сърцето на храма. Тук реалността се изкривява.<br><br>" +
+                    "Много от уравненията тук са илюзия и <strong>нямат реални корени</strong> (D < 0).<br><br>" +
+                    "Бъди нащрек! Използвай бутона 'НЯМА КОРЕНИ', когато усетиш измамата.";
+            }
+
+            document.getElementById('level-name').innerText = Levels[lvl].name;
+            document.getElementById('level-name').style.color = Levels[lvl].color;
+            document.getElementById('story-modal').classList.add('active');
+        }
+
+        function generateEquation() {
+            let a, b, c, roots = [], type = "", order = ['a', 'b', 'c'];
+            const rand = Math.random();
+
+            if (GameState.level === 1) {
+                a = Math.random() > 0.5 ? 1 : -1;
+                let r1 = Math.floor(Math.random() * 10) - 5; 
+                let r2 = Math.floor(Math.random() * 10) - 5;
+                if (r1 === 0 && r2 === 0) r1 = 2; 
+
+                if (Math.random() < 0.15) {
+                    type = "none"; roots = [];
+                    b = -(r1 + r2) * a;
+                    c = (r1 * r2 * a) + (a > 0 ? 3 : -3); 
+                } else {
+                    b = -a * (r1 + r2); c = a * r1 * r2;
+                    roots = [r1, r2].sort((x,y)=>x-y);
+                    roots = [...new Set(roots)];
+                }
+            } else {
+                // Нива 2 и 3
+                // Разбъркване на реда
+                if (Math.random() > 0.4) order = ['c', 'b', 'a'].sort(() => Math.random() - 0.5);
+                
+                let a_base = (Math.floor(Math.random() * 3) + 1) * (Math.random() > 0.5 ? 1 : -1);
+                a = a_base;
+
+                // Вероятност за "Няма корени" се увеличава с нивото
+                let noRootChance = GameState.level === 2 ? 0.20 : 0.35;
+
+                if (rand < noRootChance) { 
+                    type = "none"; roots = [];
+                    b = Math.floor(Math.random() * 10) - 5;
+                    let minC = Math.ceil((b*b) / (4*Math.abs(a))) + 2;
+                    c = (a > 0) ? minC + Math.floor(Math.random() * 5) : -(minC + Math.floor(Math.random() * 5));
+                } else {
+                    let r1 = Math.floor(Math.random() * 8) - 4;
+                    let r2 = Math.floor(Math.random() * 8) - 4;
+                    b = -a * (r1 + r2); c = a * r1 * r2;
+                    roots = [r1, r2].sort((x,y)=>x-y);
+                    roots = [...new Set(roots)];
+                }
+            }
+            return { a, b, c, roots, type, order };
+        }
+
+        function formatEquation(eq) {
+            let html = ""; let isFirst = true;
+            // По подразбиране е a,b,c ако няма order (за ниво 1)
+            let currentOrder = eq.order || ['a', 'b', 'c'];
+            
+            currentOrder.forEach(term => {
+                let val = eq[term], label = term === 'a' ? "x²" : (term === 'b' ? "x" : "");
+                if (val === 0) return;
+                
+                let sign = val < 0 ? (isFirst ? "-" : " - ") : (isFirst ? "" : " + ");
+                let absVal = Math.abs(val);
+                // Скриваме 1 само ако не е свободното число C
+                let displayVal = (term !== 'c' && absVal === 1) ? "" : absVal;
+
+                html += sign + displayVal + label;
+                isFirst = false;
+            });
+            return html + " = 0";
+        }
+
+        function startRound() {
+            GameState.active = true; GameState.round++;
+            
+            // Проверка за вдигане на ниво
+            if (GameState.round === 6 && GameState.level === 1) { 
+                triggerLevelUp(2); 
+                return; // Спираме стартирането на рунда докато не се затвори модала
+            }
+            if (GameState.round === 13 && GameState.level === 2) { 
+                triggerLevelUp(3); 
+                return; 
+            }
+            
+            GameState.currentEquation = generateEquation();
+            GameState.selectedValues = [];
+            GameState.maxTime = Math.max(15, 35 - (GameState.level * 5)); 
+            GameState.timeLeft = GameState.maxTime;
+
+            document.getElementById('equation-text').innerText = formatEquation(GameState.currentEquation);
+            document.getElementById('btn-confirm').disabled = true;
+
+            generateChestsUI();
+            startTimer();
+            updateUI();
+        }
+
+        function generateChestsUI() {
+            const grid = document.getElementById('chests-grid');
+            grid.innerHTML = "";
+            let options = new Set(GameState.currentEquation.roots);
+            while(options.size < 4) {
+                let trap = Math.floor(Math.random() * 14) - 7;
+                if(options.size > 0 && Math.random() > 0.5) trap = -Array.from(options)[0];
+                options.add(trap);
+            }
+
+            Array.from(options).sort(()=>Math.random()-0.5).forEach(val => {
+                let card = document.createElement('div');
+                card.className = 'chest-card';
+                card.onclick = (e) => { e.stopPropagation(); toggleChest(card, val); }; // Стоп пропагация
+                card.innerHTML = `<div class="chest-content">${val}</div>`;
+                grid.appendChild(card);
+            });
+        }
+
+        function toggleChest(el, val) {
+            if (!GameState.active) return;
+            if (GameState.selectedValues.includes(val)) {
+                GameState.selectedValues = GameState.selectedValues.filter(v => v !== val);
+                el.classList.remove('selected');
+            } else {
+                if (GameState.selectedValues.length >= 2) return;
+                GameState.selectedValues.push(val);
+                el.classList.add('selected');
+            }
+            document.getElementById('btn-confirm').disabled = GameState.selectedValues.length === 0;
+        }
+
+        function checkAnswer() {
+            if (!GameState.active) return;
+            stopTimer();
+            const correct = JSON.stringify(GameState.selectedValues.sort((a,b)=>a-b)) === 
+                            JSON.stringify(GameState.currentEquation.roots);
+            if(correct) handleSuccess();
+            else handleFail("Грешна комбинация!");
+        }
+
+        function declareNoRoots() {
+            if (!GameState.active) return;
+            stopTimer();
+            if (GameState.currentEquation.roots.length === 0) {
+                document.getElementById('chests-grid').innerHTML = 
+                    `<div style="grid-column: span 2; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; color:#2ed573; font-weight: bold; text-shadow: 0 0 20px #2ed573; animation: popIn 0.3s;">
+                        <span style="font-size: 3rem;">✨</span>
+                        <span style="font-size: 2rem;">ПРАВИЛНО!</span>
+                        <span style="font-size: 1rem; color: #fff;">Няма корени (D < 0)</span>
+                    </div>`;
+                handleSuccess(true);
+            } else {
+                handleFail("Има корени!");
+            }
+        }
+
+        function handleSuccess(skipReveal) {
+            GameState.active = false;
+            if(!skipReveal) revealBoard();
+            GameState.score += (100 * GameState.level) + Math.floor(GameState.timeLeft * 5);
+            updateUI();
+            setTimeout(startRound, 2000);
+        }
+
+        function handleFail(msg) {
+            GameState.active = false;
+            document.getElementById('game-panel').classList.add('damage-flash');
+            setTimeout(()=>document.getElementById('game-panel').classList.remove('damage-flash'), 500);
+            revealBoard();
+            GameState.lives--;
+            updateUI();
+            if (GameState.lives <= 0) setTimeout(showGameOver, 1500);
+            else setTimeout(startRound, 2000);
+        }
+
+        function revealBoard() {
+            const cards = document.querySelectorAll('.chest-card');
+            cards.forEach(card => {
+                const val = parseInt(card.innerText);
+                if (GameState.currentEquation.roots.includes(val)) {
+                    card.classList.add('open-correct');
+                } else if (card.classList.contains('selected')) {
+                    card.classList.add('open-wrong');
+                }
+            });
+        }
+
+        function useArtifact(type) {
+            if (!GameState.active || GameState.artifacts[type] <= 0) return;
+            GameState.artifacts[type]--;
+            if (type === 'hint') {
+                const root = GameState.currentEquation.roots[0];
+                if (root !== undefined) {
+                    Array.from(document.querySelectorAll('.chest-card'))
+                        .find(c => parseInt(c.innerText) === root).style.border = "3px solid #2ed573";
+                } else alert("Няма реални корени!");
+            } else {
+                GameState.timeLeft = Math.min(GameState.timeLeft + 15, GameState.maxTime);
+            }
+            updateUI();
+        }
+
+        function showGameOver() {
+            document.getElementById('story-heading').innerText = "Край на играта";
+            document.getElementById('story-content').innerHTML = `
+                Факлите угаснаха...<br><br>
+                Събрано злато: <strong style="color:gold">${GameState.score}</strong>
+                <br><br>
+                Опитай пак!
+            `;
+            document.getElementById('story-modal').classList.add('active');
+        }
+
+        function startTimer() {
+            clearInterval(GameState.timer);
+            const bar = document.getElementById('timer-bar');
+            GameState.timer = setInterval(() => {
+                GameState.timeLeft -= 0.1;
+                bar.style.width = (GameState.timeLeft / GameState.maxTime * 100) + "%";
+                if (GameState.timeLeft <= 0) { stopTimer(); handleFail("Времето изтече!"); }
+            }, 100);
+        }
+
+        function stopTimer() { clearInterval(GameState.timer); }
+
+        function updateUI() {
+            document.getElementById('score').innerText = GameState.score;
+            document.getElementById('lives-display').innerText = "🔥".repeat(GameState.lives);
+            document.getElementById('count-hint').innerText = GameState.artifacts.hint;
+            document.getElementById('count-time').innerText = GameState.artifacts.time;
+            document.getElementById('art-hint').disabled = GameState.artifacts.hint === 0;
+            document.getElementById('art-time').disabled = GameState.artifacts.time === 0;
+        }
+    </script>
+</body>
+</html>
